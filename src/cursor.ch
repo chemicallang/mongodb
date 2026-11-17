@@ -13,11 +13,11 @@ public struct Cursor {
 
     public func next(&mut self) : Result<Option<Document>, Error> {
         var doc_ptr : *bson_t = null;
-        const res = ffi::mongoc_cursor_next(self.handle, &raw mut doc_ptr);
+        const res = unsafe(ffi::mongoc_cursor_next(self.handle, &raw mut doc_ptr));
         if(!res) {
             var error : bson_error_t;
-            if(ffi::mongoc_cursor_error(self.handle, &raw mut error)) {
-                return Result.Err<Option<Document>, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            if(unsafe(ffi::mongoc_cursor_error(self.handle, &raw mut error))) {
+                return Result.Err<Option<Document>, Error>(error_from_bson(&error))
             }
             return Result.Ok<Option<Document>, Error>(Option.None<Document>())
         }
@@ -27,7 +27,7 @@ public struct Cursor {
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_cursor_destroy(self.handle);
+            unsafe(ffi::mongoc_cursor_destroy(self.handle));
             self.handle = null;
         }
     }

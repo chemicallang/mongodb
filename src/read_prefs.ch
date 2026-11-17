@@ -8,6 +8,7 @@ public enum ReadMode {
     Nearest = 5
 }
 
+@thread_local
 @never_destructed
 public const EmptyReadPrefs = mongodb::ReadPrefs { handle : null }
 
@@ -23,7 +24,7 @@ public struct ReadPrefs {
 
     @constructor
     func new(mode : ReadMode) {
-        return ReadPrefs.make(ffi::mongoc_read_prefs_new(mode as int))
+        return ReadPrefs.make(unsafe(ffi::mongoc_read_prefs_new(mode as int)))
     }
 
     func is_null(&self) : bool {
@@ -33,7 +34,7 @@ public struct ReadPrefs {
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_read_prefs_destroy(self.handle);
+            unsafe(ffi::mongoc_read_prefs_destroy(self.handle));
             self.handle = null;
         }
     }

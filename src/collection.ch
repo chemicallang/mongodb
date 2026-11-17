@@ -20,45 +20,45 @@ public struct FindAndModifyOpts {
 
     @constructor
     func new() {
-        return FindAndModifyOpts { handle : ffi::mongoc_find_and_modify_opts_new() }
+        return FindAndModifyOpts { handle : unsafe(ffi::mongoc_find_and_modify_opts_new()) }
     }
 
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_find_and_modify_opts_destroy(self.handle);
+            unsafe(ffi::mongoc_find_and_modify_opts_destroy(self.handle));
             self.handle = null;
         }
     }
 
     public func set_sort(&self, sort : &Document) : bool {
         if(self.handle == null || sort.handle == null) return false;
-        return ffi::mongoc_find_and_modify_opts_set_sort(self.handle, sort.handle)
+        return unsafe(ffi::mongoc_find_and_modify_opts_set_sort(self.handle, sort.handle))
     }
 
     public func set_update(&self, update : &Document) : bool {
         if(self.handle == null || update.handle == null) return false;
-        return ffi::mongoc_find_and_modify_opts_set_update(self.handle, update.handle)
+        return unsafe(ffi::mongoc_find_and_modify_opts_set_update(self.handle, update.handle))
     }
 
     public func set_fields(&self, fields : &Document) : bool {
         if(self.handle == null || fields.handle == null) return false;
-        return ffi::mongoc_find_and_modify_opts_set_fields(self.handle, fields.handle)
+        return unsafe(ffi::mongoc_find_and_modify_opts_set_fields(self.handle, fields.handle))
     }
 
     public func set_flags(&self, flags : FindAndModifyFlags) : bool {
         if(self.handle == null) return false;
-        return ffi::mongoc_find_and_modify_opts_set_flags(self.handle, flags as u32)
+        return unsafe(ffi::mongoc_find_and_modify_opts_set_flags(self.handle, flags as u32))
     }
 
     public func set_bypass_document_validation(&self, bypass : bool) : bool {
         if(self.handle == null) return false;
-        return ffi::mongoc_find_and_modify_opts_set_bypass_document_validation(self.handle, bypass)
+        return unsafe(ffi::mongoc_find_and_modify_opts_set_bypass_document_validation(self.handle, bypass))
     }
 
     public func append(&self, doc : &Document) : bool {
         if(self.handle == null || doc.handle == null) return false;
-        return ffi::mongoc_find_and_modify_opts_append(self.handle, doc.handle)
+        return unsafe(ffi::mongoc_find_and_modify_opts_append(self.handle, doc.handle))
     }
 }
 
@@ -104,11 +104,11 @@ public struct WriteResult {
 // and yields 0, which is how this used to report every write as matching
 // nothing.
 internal func reply_count(iter : *bson_iter_t) : i64 {
-    if(ffi::bson_iter_type(iter) == BSON_TYPE_INT64) {
-        return ffi::bson_iter_int64(iter)
+    if(unsafe(ffi::bson_iter_type(iter)) == BSON_TYPE_INT64) {
+        return unsafe(ffi::bson_iter_int64(iter))
     }
-    if(ffi::bson_iter_type(iter) == BSON_TYPE_INT32) {
-        return ffi::bson_iter_int32(iter) as i64
+    if(unsafe(ffi::bson_iter_type(iter)) == BSON_TYPE_INT32) {
+        return unsafe(ffi::bson_iter_int32(iter)) as i64
     }
     return 0i64
 }
@@ -120,29 +120,29 @@ internal func reply_count(iter : *bson_iter_t) : i64 {
 // reading 0 rather than as an error. Every `_with_result` below therefore does
 // `bson_init` before the call and `bson_destroy` after.
 internal func init_reply(reply : *mut bson_t) : void {
-    ffi::bson_init(reply)
+    unsafe(ffi::bson_init(reply))
 }
 
 internal func extract_fam_value(reply : *mut bson_t) : Option<Document> {
     var it : bson_iter_t;
-    if(!ffi::bson_iter_init_find(&raw mut it, reply, "value")) {
+    if(!unsafe(ffi::bson_iter_init_find(&raw mut it, reply, "value"))) {
         return Option.None<Document>()
     }
     var len : u32 = 0;
     var data : *u8 = null;
-    ffi::bson_iter_document(&raw mut it, &raw mut len, &raw mut data);
+    unsafe(ffi::bson_iter_document(&raw mut it, &raw mut len, &raw mut data));
     if(data == null) return Option.None<Document>();
-    return Option.Some<Document>(Document.make(ffi::bson_new_from_data(data, len as size_t), true))
+    return Option.Some<Document>(Document.make(unsafe(ffi::bson_new_from_data(data, len as size_t)), true))
 }
 
 internal func reply_as_write_result(reply : *mut bson_t) : WriteResult {
     var it : bson_iter_t;
-    ffi::bson_iter_init(&raw mut it, reply);
+    unsafe(ffi::bson_iter_init(&raw mut it, reply));
     var matched = 0i64;
     var modified = 0i64;
     var upserted = 0i64;
-    while(ffi::bson_iter_next(&raw mut it)) {
-        const key = std::string_view(ffi::bson_iter_key(&raw it));
+    while(unsafe(ffi::bson_iter_next(&raw mut it))) {
+        const key = unsafe(std::string_view.make_no_len(ffi::bson_iter_key(&raw it)));
         // `deletedCount` is what a current server sends for a delete; `n` is
         // the legacy spelling. Reading only `n` made every delete report 0.
         if(key.equals("matchedCount") || key.equals("deletedCount") || key.equals("n")) {
@@ -167,9 +167,9 @@ public struct Collection {
     public func insert_one(&self, doc : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || doc.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid collection or document handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_insert_one(self.handle, doc.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_insert_one(self.handle, doc.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -195,9 +195,9 @@ public struct Collection {
             doc.append_oid("_id", &oid)
         }
 
-        const res = ffi::mongoc_collection_insert_one(self.handle, doc.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_insert_one(self.handle, doc.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<OID, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<OID, Error>(error_from_bson(&error))
         }
         return Result.Ok<OID, Error>(oid)
     }
@@ -208,14 +208,14 @@ public struct Collection {
         var handles = std::vector<*mut bson_t>();
         handles.reserve(docs.size())
         for(var i : size_t = 0; i < docs.size(); i = i + 1) {
-            var h = docs.get(i).handle;
+            var h = docs.at_ref(i).handle;
             if(h == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid document handle in insert_many"))
             handles.push_back(h);
         }
 
-        const res = ffi::mongoc_collection_insert_many(self.handle, handles.data() as **bson_t, docs.size(), opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_insert_many(self.handle, handles.data() as **bson_t, docs.size(), opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -223,11 +223,11 @@ public struct Collection {
     public func create_index(&self, keys : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || keys.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid collection or keys handle"))
         var error : bson_error_t;
-        var model = ffi::mongoc_index_model_new(keys.handle, opts.handle);
-        const res = ffi::mongoc_collection_create_indexes_with_opts(self.handle, &raw mut model, 1, null, null, &raw mut error);
-        ffi::mongoc_index_model_destroy(model);
+        var model = unsafe(ffi::mongoc_index_model_new(keys.handle, opts.handle));
+        const res = unsafe(ffi::mongoc_collection_create_indexes_with_opts(self.handle, &raw mut model, 1, null, null, &raw mut error));
+        unsafe(ffi::mongoc_index_model_destroy(model));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -236,9 +236,9 @@ public struct Collection {
     public func update_one(&self, selector : &Document, update : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || selector.handle == null || update.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_update_one(self.handle, selector.handle, update.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_update_one(self.handle, selector.handle, update.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -256,13 +256,13 @@ public struct Collection {
         var error : bson_error_t;
         var reply : bson_t;
         init_reply(&raw mut reply);
-        const res = ffi::mongoc_collection_update_one(self.handle, selector.handle, update.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_update_one(self.handle, selector.handle, update.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            ffi::bson_destroy(&raw mut reply);
-            return Result.Err<WriteResult, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            unsafe(ffi::bson_destroy(&raw mut reply));
+            return Result.Err<WriteResult, Error>(error_from_bson(&error))
         }
         const wr = reply_as_write_result(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<WriteResult, Error>(wr)
     }
 
@@ -271,13 +271,13 @@ public struct Collection {
         var error : bson_error_t;
         var reply : bson_t;
         init_reply(&raw mut reply);
-        const res = ffi::mongoc_collection_replace_one(self.handle, selector.handle, replacement.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_replace_one(self.handle, selector.handle, replacement.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            ffi::bson_destroy(&raw mut reply);
-            return Result.Err<WriteResult, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            unsafe(ffi::bson_destroy(&raw mut reply));
+            return Result.Err<WriteResult, Error>(error_from_bson(&error))
         }
         const wr = reply_as_write_result(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<WriteResult, Error>(wr)
     }
 
@@ -286,13 +286,13 @@ public struct Collection {
         var error : bson_error_t;
         var reply : bson_t;
         init_reply(&raw mut reply);
-        const res = ffi::mongoc_collection_update_many(self.handle, selector.handle, update.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_update_many(self.handle, selector.handle, update.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            ffi::bson_destroy(&raw mut reply);
-            return Result.Err<WriteResult, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            unsafe(ffi::bson_destroy(&raw mut reply));
+            return Result.Err<WriteResult, Error>(error_from_bson(&error))
         }
         const wr = reply_as_write_result(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<WriteResult, Error>(wr)
     }
 
@@ -302,13 +302,13 @@ public struct Collection {
         var error : bson_error_t;
         var reply : bson_t;
         init_reply(&raw mut reply);
-        const res = ffi::mongoc_collection_delete_one(self.handle, selector.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_delete_one(self.handle, selector.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            ffi::bson_destroy(&raw mut reply);
-            return Result.Err<WriteResult, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            unsafe(ffi::bson_destroy(&raw mut reply));
+            return Result.Err<WriteResult, Error>(error_from_bson(&error))
         }
         const wr = reply_as_write_result(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<WriteResult, Error>(wr)
     }
 
@@ -318,22 +318,22 @@ public struct Collection {
         var error : bson_error_t;
         var reply : bson_t;
         init_reply(&raw mut reply);
-        const res = ffi::mongoc_collection_delete_many(self.handle, selector.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_delete_many(self.handle, selector.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            ffi::bson_destroy(&raw mut reply);
-            return Result.Err<WriteResult, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            unsafe(ffi::bson_destroy(&raw mut reply));
+            return Result.Err<WriteResult, Error>(error_from_bson(&error))
         }
         const wr = reply_as_write_result(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<WriteResult, Error>(wr)
     }
 
     public func delete_one(&self, selector : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || selector.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_delete_one(self.handle, selector.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_delete_one(self.handle, selector.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -341,9 +341,9 @@ public struct Collection {
     public func delete_many(&self, selector : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || selector.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_delete_many(self.handle, selector.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_delete_many(self.handle, selector.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -351,9 +351,9 @@ public struct Collection {
     public func update_many(&self, selector : &Document, update : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || selector.handle == null || update.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_update_many(self.handle, selector.handle, update.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_update_many(self.handle, selector.handle, update.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -361,24 +361,24 @@ public struct Collection {
     public func replace_one(&self, selector : &Document, replacement : &Document, opts : &Document = &EmptyOpts) : Result<Unit, Error> {
         if(self.handle == null || selector.handle == null || replacement.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_replace_one(self.handle, selector.handle, replacement.handle, opts.handle, null, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_replace_one(self.handle, selector.handle, replacement.handle, opts.handle, null, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
 
     public func find(&self, filter : &Document, opts : &Document = &EmptyOpts) : Cursor {
         if(self.handle == null || filter.handle == null) return Cursor.make(null)
-        return Cursor.make(ffi::mongoc_collection_find_with_opts(self.handle, filter.handle, opts.handle, null))
+        return Cursor.make(unsafe(ffi::mongoc_collection_find_with_opts(self.handle, filter.handle, opts.handle, null)))
     }
 
     public func rename(&self, new_db : std::string_view, new_name : std::string_view, drop_target : bool = false) : Result<Unit, Error> {
         if(self.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid collection handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_rename(self.handle, new_db.data(), new_name.data(), drop_target, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_rename(self.handle, new_db.data(), new_name.data(), drop_target, &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
@@ -386,25 +386,25 @@ public struct Collection {
     public func drop_index(&self, name : std::string_view) : Result<Unit, Error> {
         if(self.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid collection handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_drop_index(self.handle, name.data(), &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_drop_index(self.handle, name.data(), &raw mut error));
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
 
     public func watch(&self, pipeline : &Document, opts : &Document = &EmptyOpts) : ChangeStream {
         if(self.handle == null || pipeline.handle == null) return ChangeStream.make(null)
-        return ChangeStream.make(ffi::mongoc_collection_watch(self.handle, pipeline.handle, opts.handle))       
+        return ChangeStream.make(unsafe(ffi::mongoc_collection_watch(self.handle, pipeline.handle, opts.handle)))       
     }
 
 
     public func count_documents(&self, filter : &Document, opts : &Document = &EmptyOpts, read_prefs : &ReadPrefs = &EmptyReadPrefs) : Result<i64, Error> {
         if(self.handle == null || filter.handle == null) return Result.Err<i64, Error>(Error.Runtime("Invalid handle"))
         var error : bson_error_t;
-        const count = ffi::mongoc_collection_count_documents(self.handle, filter.handle, opts.handle, read_prefs.handle, null, &raw mut error);
+        const count = unsafe(ffi::mongoc_collection_count_documents(self.handle, filter.handle, opts.handle, read_prefs.handle, null, &raw mut error));
         if(count < 0) {
-            return Result.Err<i64, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<i64, Error>(error_from_bson(&error))
         }
         return Result.Ok<i64, Error>(count)
     }
@@ -412,9 +412,9 @@ public struct Collection {
     public func estimated_document_count(&self, opts : &Document = &EmptyOpts, read_prefs : &ReadPrefs = &EmptyReadPrefs) : Result<i64, Error> {
         if(self.handle == null) return Result.Err<i64, Error>(Error.Runtime("Invalid collection handle"))
         var error : bson_error_t;
-        const count = ffi::mongoc_collection_estimated_document_count(self.handle, opts.handle, read_prefs.handle, null, &raw mut error);
+        const count = unsafe(ffi::mongoc_collection_estimated_document_count(self.handle, opts.handle, read_prefs.handle, null, &raw mut error));
         if(count < 0) {
-            return Result.Err<i64, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<i64, Error>(error_from_bson(&error))
         }
         return Result.Ok<i64, Error>(count)
     }
@@ -422,18 +422,18 @@ public struct Collection {
     public func drop(&mut self) : Result<Unit, Error> {
         if(self.handle == null) return Result.Err<Unit, Error>(Error.Runtime("Invalid collection handle"))
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_drop(self.handle, &raw mut error);
-        ffi::mongoc_collection_destroy(self.handle);
+        const res = unsafe(ffi::mongoc_collection_drop(self.handle, &raw mut error));
+        unsafe(ffi::mongoc_collection_destroy(self.handle));
         self.handle = null;
         if(!res) {
-            return Result.Err<Unit, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Unit, Error>(error_from_bson(&error))
         }
         return Result.Ok<Unit, Error>(Unit{})
     }
 
     public func aggregate(&self, pipeline : &Document, opts : &Document = &EmptyOpts, read_prefs : &ReadPrefs = &EmptyReadPrefs) : Cursor {
         if(self.handle == null || pipeline.handle == null) return Cursor.make(null)
-        return Cursor.make(ffi::mongoc_collection_aggregate(self.handle, 0, pipeline.handle, opts.handle, read_prefs.handle))
+        return Cursor.make(unsafe(ffi::mongoc_collection_aggregate(self.handle, 0, pipeline.handle, opts.handle, read_prefs.handle)))
     }
 
     public func find_one_and_update(&self, filter : &Document, update : &Document, return_doc : FindAndModifyReturn = FindAndModifyReturn.After, sort : &Document = &EmptyOpts) : Result<Option<Document>, Error> {
@@ -445,12 +445,12 @@ public struct Collection {
         var reply : bson_t;
         init_reply(&raw mut reply);
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_find_and_modify_with_opts(self.handle, filter.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_find_and_modify_with_opts(self.handle, filter.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            return Result.Err<Option<Document>, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Option<Document>, Error>(error_from_bson(&error))
         }
         var result = extract_fam_value(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<Option<Document>, Error>(result)
     }
 
@@ -462,12 +462,12 @@ public struct Collection {
         var reply : bson_t;
         init_reply(&raw mut reply);
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_find_and_modify_with_opts(self.handle, filter.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_find_and_modify_with_opts(self.handle, filter.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            return Result.Err<Option<Document>, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Option<Document>, Error>(error_from_bson(&error))
         }
         var result = extract_fam_value(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<Option<Document>, Error>(result)
     }
 
@@ -480,18 +480,18 @@ public struct Collection {
         var reply : bson_t;
         init_reply(&raw mut reply);
         var error : bson_error_t;
-        const res = ffi::mongoc_collection_find_and_modify_with_opts(self.handle, filter.handle, opts.handle, &raw mut reply, &raw mut error);
+        const res = unsafe(ffi::mongoc_collection_find_and_modify_with_opts(self.handle, filter.handle, opts.handle, &raw mut reply, &raw mut error));
         if(!res) {
-            return Result.Err<Option<Document>, Error>(Error.Bson(error.domain, error.code, std::string.make_no_len(&raw error.message[0])))
+            return Result.Err<Option<Document>, Error>(error_from_bson(&error))
         }
         var result = extract_fam_value(&raw mut reply);
-        ffi::bson_destroy(&raw mut reply);
+        unsafe(ffi::bson_destroy(&raw mut reply));
         return Result.Ok<Option<Document>, Error>(result)
     }
 
     public func find_indexes(&self, opts : &Document = &EmptyOpts) : Cursor {
         if(self.handle == null) return Cursor.make(null)
-        return Cursor.make(ffi::mongoc_collection_find_indexes_with_opts(self.handle, opts.handle))
+        return Cursor.make(unsafe(ffi::mongoc_collection_find_indexes_with_opts(self.handle, opts.handle)))
     }
 
     public func is_null(&self) : bool {
@@ -505,7 +505,7 @@ public struct Collection {
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_collection_destroy(self.handle);
+            unsafe(ffi::mongoc_collection_destroy(self.handle));
             self.handle = null;
         }
     }

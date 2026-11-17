@@ -10,12 +10,12 @@ public struct Uri {
 
     @make
     func from_ptr(ptr : *char) {
-        return Uri { handle : ffi::mongoc_uri_new(ptr) }
+        return Uri { handle : unsafe(ffi::mongoc_uri_new(ptr)) }
     }
 
     @constructor
     func new(uri_string : std::string_view) {
-        return Uri { handle : ffi::mongoc_uri_new(uri_string.data()) }
+        return Uri { handle : unsafe(ffi::mongoc_uri_new(uri_string.data())) }
     }
 
     func isValid(&self) : bool {
@@ -29,7 +29,7 @@ public struct Uri {
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_uri_destroy(self.handle);
+            unsafe(ffi::mongoc_uri_destroy(self.handle));
             self.handle = null;
         }
     }

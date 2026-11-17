@@ -4,6 +4,7 @@ source "src"
 source "test" if test
 
 import std
+import core
 
 import "chemicallang/mongodb" orphan branch "win-x64" if windows and !arm
 import "chemicallang/mongodb" orphan branch "win-arm64" if windows and arm

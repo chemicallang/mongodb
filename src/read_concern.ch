@@ -10,7 +10,7 @@ public struct ReadConcern {
 
     @constructor
     func new() {
-        return ReadConcern.make(ffi::mongoc_read_concern_new())
+        return ReadConcern.make(unsafe(ffi::mongoc_read_concern_new()))
     }
 
     func is_null(&self) : bool {
@@ -18,13 +18,13 @@ public struct ReadConcern {
     }
 
     public func set_level(&self, level : std::string_view) : bool {
-        return ffi::mongoc_read_concern_set_level(self.handle, level.data())
+        return unsafe(ffi::mongoc_read_concern_set_level(self.handle, level.data()))
     }
 
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_read_concern_destroy(self.handle);
+            unsafe(ffi::mongoc_read_concern_destroy(self.handle));
             self.handle = null;
         }
     }

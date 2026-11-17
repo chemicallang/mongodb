@@ -10,7 +10,7 @@ public struct WriteConcern {
 
     @constructor
     func new() {
-        return WriteConcern.make(ffi::mongoc_write_concern_new())
+        return WriteConcern.make(unsafe(ffi::mongoc_write_concern_new()))
     }
 
     func is_null(&self) : bool {
@@ -18,13 +18,13 @@ public struct WriteConcern {
     }
 
     public func set_w(&self, w : i32) {
-        ffi::mongoc_write_concern_set_w(self.handle, w)
+        unsafe(ffi::mongoc_write_concern_set_w(self.handle, w))
     }
 
     @delete
     func delete(&mut self) {
         if(self.handle != null) {
-            ffi::mongoc_write_concern_destroy(self.handle);
+            unsafe(ffi::mongoc_write_concern_destroy(self.handle));
             self.handle = null;
         }
     }

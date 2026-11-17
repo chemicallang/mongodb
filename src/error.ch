@@ -2,6 +2,13 @@ public namespace mongodb {
 
 public struct Unit {}
 
+// libbson fills `bson_error_t.message` with a NUL-terminated buffer. Reading it
+// is an unchecked walk of C-owned memory, so that single read lives here and
+// every driver call site goes through it instead of repeating the unsafe block.
+public func error_from_bson(error : &bson_error_t) : Error {
+    return Error.Bson(error.domain, error.code, unsafe(std::string.make_no_len(&raw error.message[0])))
+}
+
 public variant Error {
     Code(code : u32)
     Message(msg : std::string)
